@@ -90,7 +90,7 @@ With Smart App Control switched on, the Python builds that uv downloads are bloc
 
 Build the installer yourself: `.\tools\release\build_installer.ps1` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php): `winget install JRSoftware.InnoSetup`). Official installers are built by GitHub Actions ([release workflow](.github/workflows/release.yml)); each release links the run that built it.
 
-**Code signing policy:** free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (application pending – releases are unsigned until then). Committers, reviewers and approvers: [Mastertoken](https://github.com/Mastertoken). **Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+**Code signing:** releases are not code-signed yet; each release lists the SHA-256 checksum and links the GitHub Actions run that built it. Committers, reviewers and approvers: [Mastertoken](https://github.com/Mastertoken). **Privacy:** this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
 
 ## FAQ
 

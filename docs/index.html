@@ -38,7 +38,7 @@
   "screenshot": "https://mastertoken.github.io/SetWhichGPU/assets/overlay-apps.png",
   "applicationCategory": "UtilitiesApplication",
   "operatingSystem": "Windows 11",
-  "softwareVersion": "0.1.0",
+  "softwareVersion": "0.2.0",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
@@ -185,10 +185,10 @@ footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--m
         <a class="btn primary" href="https://github.com/Mastertoken/SetWhichGPU/releases/latest/download/SetWhichGPU-setup.exe">Download SetWhichGPU-setup.exe</a>
         <a class="btn" href="https://github.com/Mastertoken/SetWhichGPU">Source on GitHub</a>
       </div>
-      <p class="small">Version 0.1.0 · Windows 11 · ~19&nbsp;MB · <a href="https://github.com/Mastertoken/SetWhichGPU/releases/latest">Release notes &amp; checksum</a></p>
+      <p class="small">Version 0.2.0 · Windows 11 · ~19&nbsp;MB · <a href="https://github.com/Mastertoken/SetWhichGPU/releases/latest">Release notes &amp; checksum</a></p>
       <p class="small">MIT license · No admin rights · No telemetry · English, Deutsch, Español, Français</p>
     </div>
-    <img class="shot" src="assets/overlay-apps.png" width="1125" height="921"
+    <img class="shot" src="assets/overlay-apps.png" width="1125" height="1112"
          alt="SetWhichGPU overlay: Blender uses the GeForce RTX 3060 at 97 percent, preference set to the RTX 3060, with Intel Arc Pro and AMD Radeon GPUs listed and the application list open">
   </div>
 
@@ -212,8 +212,11 @@ footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--m
       <div class="grid">
         <div class="card"><h3>Hotkey overlay</h3><p>Ctrl+Alt+G opens a compact overlay above the active app – borderless fullscreen, several monitors and mixed DPI included.</p></div>
         <div class="card"><h3>Per-app GPU selection</h3><p>Choose Windows default, power saving, high performance or one <b>specific</b> GPU. Essential on PCs with three or more GPUs.</p></div>
-        <div class="card"><h3>Live GPU monitoring</h3><p>Load, VRAM, temperature and power per GPU, and the GPU usage of every application, including CUDA compute.</p></div>
-        <div class="card"><h3>All your apps and games</h3><p>Running apps, background GPU processes, installed programs and Steam, Epic, GOG and Meta Horizon (VR) games – set the GPU before you start them.</p></div>
+        <div class="card"><h3>Live GPU monitoring</h3><p>Load, VRAM, temperature and power per GPU, and the GPU usage of every application, including CUDA compute – with a 30-second load chart per card: whole GPU vs. the selected app.</p></div>
+        <div class="card"><h3>A colour per graphics card</h3><p>Every GPU has its own colour, and apps in the list take the colour of the card they run on – bright while they cause load, darker while they only hold memory.</p></div>
+        <div class="card"><h3>All your apps and games</h3><p>Running apps, background GPU processes, installed programs and Steam, Epic, GOG and Meta Horizon (VR) games – set the GPU before you start them. Anything missing can be added by hand.</p></div>
+        <div class="card"><h3>Local AI models</h3><p>See which models Ollama, LM Studio, KoboldCpp, llama.cpp, Stable Diffusion WebUI and others have loaded – next to the GPU they run on. Asked on 127.0.0.1 only.</p></div>
+        <div class="card"><h3>Performance analysis</h3><p>Press <b>F</b>: engine load and VRAM over time, frame analysis with FPS, 1&nbsp;% lows and a GPU- or CPU-limited verdict, render passes from RenderDoc captures and imported GPU timelines.</p></div>
         <div class="card"><h3>Pin mode</h3><p>Pin the overlay and it stays visible, following whichever application you switch to.</p></div>
         <div class="card"><h3>Safe and reversible</h3><p>Every change is logged before it is written and can be undone from the tray menu. Per-user settings only, no drivers touched.</p></div>
       </div>
@@ -232,8 +235,23 @@ footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--m
         </ol>
         <p>Windows applies GPU preferences when a program starts, so a running process cannot be moved to another GPU. SetWhichGPU only asks for a restart when it is really needed.</p>
       </div>
-      <img class="shot narrow" src="assets/overlay-game.png" width="720" height="1035" loading="lazy"
+      <img class="shot narrow" src="assets/overlay-game.png" width="720" height="1226" loading="lazy"
            alt="SetWhichGPU overlay for a game that ignores the Windows GPU preference, with an honest warning and the optional game mode button">
+    </div>
+  </section>
+
+  <section id="analysis">
+    <div class="wrap">
+      <h2>Frame and performance analysis</h2>
+      <p>The analysis panel opens to the right of the overlay (button <b>Analysis</b> or key <b>F</b>) and always refers to the selected application:</p>
+      <ul>
+        <li><b>Overview</b> – load per engine (3D, compute, copy, video), video memory, temperature and power over 30&nbsp;s, 2 or 5 minutes.</li>
+        <li><b>Frames</b> – live frame analysis with the bundled Intel PresentMon: FPS, 1&nbsp;% and 0.1&nbsp;% lows, frame times, GPU busy share, display latency, present mode and whether the game is GPU-limited; CSV export. It reads Windows' own performance events – nothing is injected into the game. Windows needs a one-time permission for that (group “Performance Log Users”, one administrator prompt, active after the next sign-in).</li>
+        <li><b>Render passes</b> – capture a DX12 or Vulkan frame with <a href="https://renderdoc.org/">RenderDoc</a> (opened with one click) and import it: SetWhichGPU shows the pass tree with GPU times and render targets.</li>
+        <li><b>GPU timeline</b> – import traces from Nsight Systems, the PyTorch/Chrome profiler or CSV and see the work packets per queue and frame.</li>
+      </ul>
+      <img class="shot" src="assets/overlay-analysis.png" width="1290" height="1226" loading="lazy"
+           alt="SetWhichGPU analysis panel next to the overlay: a game recorded at 71 FPS, 1 percent low 67, GPU busy 96 percent, verdict GPU-limited, with a frame-time chart">
     </div>
   </section>
 
@@ -291,7 +309,7 @@ footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--m
       </ul>
       <p class="small">Requires Windows 11 (64-bit). Language follows Windows (English, German, Spanish, French) and can be changed in the tray menu. Developers can also <a href="https://github.com/Mastertoken/SetWhichGPU#run-from-source">run it from source</a>.</p>
       <h3 id="code-signing">Code signing policy</h3>
-      <p>Windows releases are built from the public source code by <a href="https://github.com/Mastertoken/SetWhichGPU/actions/workflows/release.yml">GitHub Actions</a>. Code signing: free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by <a href="https://signpath.org/">SignPath Foundation</a> (application pending – until then releases are unsigned).</p>
+      <p>Windows releases are built from the public source code by <a href="https://github.com/Mastertoken/SetWhichGPU/actions/workflows/release.yml">GitHub Actions</a>. The releases are <b>not code-signed yet</b>; each release lists the SHA-256 checksum of the installer and links the build that produced it.</p>
       <ul>
         <li>Committers and reviewers: <a href="https://github.com/Mastertoken">Mastertoken</a></li>
         <li>Approvers: <a href="https://github.com/Mastertoken">Mastertoken</a></li>

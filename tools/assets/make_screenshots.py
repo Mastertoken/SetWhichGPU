@@ -34,6 +34,7 @@ def main() -> int:
         GpuTelemetry,
         ObservedGpu,
         ProcessGpuSummary,
+        ProcessGpuUsage,
         TargetApp,
     )
     from gpucc.discovery.merge import merge
@@ -49,19 +50,40 @@ def main() -> int:
     arc, nv, amd = keys["intel"], keys["nvidia"], keys["amd"]
     args.out.mkdir(parents=True, exist_ok=True)
 
-    def snapshot(util: dict, vram: dict) -> GpuSnapshot:
+    def snapshot(util: dict, vram: dict, ts: float = 0.0, processes: tuple = ()) -> GpuSnapshot:
         temps = {arc: 54.0, nv: 71.0, amd: None}
         power = {arc: 61.0, nv: 158.0, amd: None}
         return GpuSnapshot(
-            0,
+            ts,
             tuple(
                 GpuTelemetry(
                     g.key, util[g.key], {}, vram[g.key], g.dedicated_vram_bytes, temps[g.key], power[g.key], ("pdh",)
                 )
                 for g in disc.gpus
             ),
-            (),
+            processes,
         )
+
+    def history(pid: int, app_gpu, util: dict, vram: dict, ramp: float = 12.0) -> list[GpuSnapshot]:
+        """31 made-up samples (1 s apart) for the 30-second load charts: the app ramps up on ``app_gpu``."""
+        import math
+
+        snaps = []
+        for i in range(31):
+            wave = math.sin(i * 0.9) * 2.5 + math.sin(i * 2.3) * 1.5
+            rise = min(1.0, i / ramp)
+            app_load = max(0.0, util[app_gpu] * rise - 3.0 + wave)
+            values = {k: v * (0.6 + 0.4 * rise) + wave * 0.6 for k, v in util.items()}
+            values[app_gpu] = min(100.0, app_load + 2.0)
+            values = {k: max(0.0, min(100.0, v)) for k, v in values.items()}
+            procs = (ProcessGpuUsage(pid, app_gpu, {"3D": app_load}, 0),)
+            snaps.append(snapshot(values, vram, float(i), procs))
+        snaps.append(snapshot(util, vram, 30.0, (ProcessGpuUsage(pid, app_gpu, {"3D": util[app_gpu] - 2.0}, 0),)))
+        return snaps
+
+    from gpucc.ui.overlay.colors import dimmed, gpu_colors
+
+    colors = gpu_colors(disc)
 
     from gpucc.core.hotkey import DEFAULT_HOTKEY, parse_hotkey
 
@@ -85,13 +107,17 @@ def main() -> int:
             ProcessGpuSummary(arc, 6.0, int(0.6 * GIB), {"3D": 6.0}),
         ),
     )
+    util1, vram1 = {arc: 9.0, nv: 97.0, amd: 1.0}, {arc: 3 * GIB, nv: int(8.1 * GIB), amd: 0}
+    hist1 = history(4242, nv, util1, vram1)
     state = build_state(
         target=blender,
         discovery=disc,
-        snapshot=snapshot({arc: 9.0, nv: 97.0, amd: 1.0}, {arc: 3 * GIB, nv: int(8.1 * GIB), amd: 0}),
+        snapshot=hist1[-1],
         observed=observed,
         preferred=interpret("SpecificAdapter=10DE&2504&881D1043;GpuPreference=1073741824;", disc),
         hotkey_text=hotkey,
+        history=hist1,
+        target_pids={4242},
     )
     w = OverlayWindow()
     w.apply_state(state)
@@ -99,9 +125,9 @@ def main() -> int:
     nv_name = disc.by_key(nv).short_name
     arc_name = disc.by_key(arc).short_name
     rows = [
-        AppListRow("blender", "Blender", f"uses {nv_name} · preferred {nv_name}", AppGroup.RUNNING, 97.0),
-        AppListRow("editor", "Code Editor", f"uses {arc_name}", AppGroup.RUNNING, 4.0),
-        AppListRow("browser", "Web Browser", f"uses {arc_name}", AppGroup.RUNNING, 2.0),
+        AppListRow("blender", "Blender", f"uses {nv_name} · preferred {nv_name}", AppGroup.RUNNING, 97.0, colors[nv]),
+        AppListRow("editor", "Code Editor", f"uses {arc_name}", AppGroup.RUNNING, 4.0, colors[arc]),
+        AppListRow("browser", "Web Browser", f"uses {arc_name}", AppGroup.RUNNING, 0.0, dimmed(colors[arc])),
         AppListRow("game1", "Example Game", f"Steam · preferred {arc_name}", AppGroup.INSTALLED, 0.0),
         AppListRow("game2", "Another Game", "Epic", AppGroup.INSTALLED, 0.0),
         AppListRow("unity", "Unity Editor", f"preferred {arc_name}", AppGroup.SAVED, 0.0),
@@ -124,14 +150,18 @@ def main() -> int:
     pref_arc = interpret("SpecificAdapter=8086&E222&60271849;GpuPreference=1073741824;", disc)
     on_rtx = ObservedGpu(nv, Confidence.HIGH, (ProcessGpuSummary(nv, 99.0, 5 * GIB, {"3D": 99.0}),))
     offer = gamemode_offer(game, pref_arc, on_rtx, 1000.0, disc)
+    util2, vram2 = {arc: 3.0, nv: 99.0, amd: 0.0}, {arc: 2 * GIB, nv: 6 * GIB, amd: 0}
+    hist2 = history(5151, nv, util2, vram2, ramp=6.0)
     state = build_state(
         target=game,
         discovery=disc,
-        snapshot=snapshot({arc: 3.0, nv: 99.0, amd: 0.0}, {arc: 2 * GIB, nv: 6 * GIB, amd: 0}),
+        snapshot=hist2[-1],
         observed=on_rtx,
         preferred=pref_arc,
         hotkey_text=hotkey,
         last_change_at=1000.0,
+        history=hist2,
+        target_pids={5151},
     )
     from gpucc.i18n import tr
 
@@ -144,6 +174,31 @@ def main() -> int:
     w2.apply_state(state)
     w2.fit_to_content()
     w2.grab().save(str(args.out / "overlay-game.png"))
+
+    # 3) Analysis panel, Frames tab, with a made-up PresentMon recording of the game (GPU-limited).
+    import math
+
+    from gpucc.analysis.presentmon import Frame, stats
+
+    frames = []
+    for i in range(600):
+        frame_ms = 13.9 + math.sin(i * 0.31) * 0.6 + math.sin(i * 1.7) * 0.4 + (9.0 if i % 97 == 40 else 0.0)
+        frames.append(Frame(frame_ms, frame_ms * 0.96, 21.0 + math.sin(i * 0.2), True, "Hardware: Independent Flip"))
+    w3 = OverlayWindow()
+    w3.apply_state(state)
+    w3.set_analysis_open(True)
+    panel = w3.analysis_panel
+    panel.show_tab(1)
+    panel.set_frames_state(
+        status=tr("Recording {app} … ({n} frames)", app=game.display_name, n=len(frames)),
+        can_start=True,
+        can_grant=False,
+        recording=True,
+        can_export=False,
+    )
+    panel.set_frame_stats(stats(frames), frames)
+    w3.fit_to_content()
+    w3.grab().save(str(args.out / "overlay-analysis.png"))
     if args.lang == "en":
         _social_card(w.grab(), args.out / "social-card.png")
     print("written:", *(p.name for p in sorted(args.out.glob("*.png"))))

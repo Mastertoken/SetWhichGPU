@@ -4,6 +4,8 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-02
+
 ### Added
 - Analysis panel, stage D "Render passes": open RenderDoc with one click, capture a DX12/Vulkan frame there and import the `.rdc` – SetWhichGPU replays it in RenderDoc and shows the marker/pass tree with GPU times and render targets (RenderDoc does the capturing, SetWhichGPU never injects)
 - Analysis panel, stage C "GPU timeline": import of timestamped traces (Nsight Systems SQLite export incl. WDDM DMA packets, DXGI frames, Vulkan workloads, CUDA kernels and NVTX; Chrome/PyTorch-profiler JSON; own CSV) shown as queue lanes with frame windows, zoom and filter. A live ETW timeline is not implemented yet

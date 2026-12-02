@@ -4,7 +4,7 @@ name: Release
 # - Manual run (Actions tab -> Release -> Run workflow): build only, installer as workflow artifact.
 # - Pushing a tag vX.Y.Z: build + DRAFT release with the installer under both names and the checksum.
 #   The draft is reviewed and published by hand.
-# Code signing (planned via SignPath Foundation) will be added between "Build" and "Upload".
+# Code signing (not set up yet) would go between "Build" and "Upload".
 
 on:
   push:
