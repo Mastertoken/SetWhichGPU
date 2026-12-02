@@ -65,7 +65,7 @@ Safety rules ([ADR-0002](docs/adr/0002-spielmodus-gpu-voruebergehend-deaktiviere
 
 ## Install
 
-**[⬇ Download SetWhichGPU-setup.exe](https://github.com/Mastertoken/SetWhichGPU/releases/latest/download/SetWhichGPU-setup.exe)** (Windows 11, 64-bit, ~19 MB) and run it. Release notes and SHA-256 checksum: [latest release](https://github.com/Mastertoken/SetWhichGPU/releases/latest).
+**[⬇ Download SetWhichGPU-setup.exe](https://github.com/Mastertoken/SetWhichGPU/releases/latest/download/SetWhichGPU-setup.exe)** (Windows 11, 64-bit, ~21 MB) and run it. Release notes and SHA-256 checksum: [latest release](https://github.com/Mastertoken/SetWhichGPU/releases/latest).
 
 - Installs **for your user only – no administrator rights** (optionally for all users)
 - Options: start with Windows, desktop shortcut
