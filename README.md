@@ -10,6 +10,12 @@
   <img src="https://img.shields.io/badge/python-3.13-3776AB.svg" alt="Python 3.13">
 </p>
 
+<h1 align="center">Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>G</kbd> to show SetWhichGPU after setup</h1>
+<p align="center">On German keyboards: <b>Strg + Alt + G</b>. SetWhichGPU runs in the system tray; the hotkey opens its overlay above the active app.</p>
+
+> [!WARNING]
+> **Windows shows a blue “Windows protected your PC” screen?** That is Microsoft Defender SmartScreen – it appears because the installer is new and not code-signed yet, not because something was found. Click **More info**, then **Run anyway** (German Windows: **Weitere Informationen → Trotzdem ausführen**). If Windows blocks the app without a *Run anyway* button, **Smart App Control** is switched on – see [Install](#install).
+
 <p align="center"><a href="https://github.com/Mastertoken/SetWhichGPU/releases/latest/download/SetWhichGPU-setup.exe"><b>Download</b></a> · <a href="https://mastertoken.github.io/SetWhichGPU/"><b>Website</b></a> · <a href="#install">Install</a> · <a href="#faq">FAQ</a></p>
 
 SetWhichGPU is a free, open-source tray app for Windows 11. Press **`Ctrl+Alt+G`** over any application to see **which GPU it really runs on**, next to **the GPU Windows is told to use** – and change it in two clicks. Made for laptops with integrated + dedicated graphics and desktops with several GPUs (NVIDIA, AMD, Intel Arc).
