@@ -160,6 +160,19 @@ code { font-family: "Cascadia Code", Consolas, monospace; }
 details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
 summary { cursor: pointer; font-weight: 600; }
 details p { color: var(--muted); margin: 10px 0 0; }
+.hotkey-banner { padding-top: 40px; padding-bottom: 8px; text-align: center; }
+.hotkey-banner p.big { font-size: clamp(30px, 7.5vw, 104px); line-height: 1.12; font-weight: 800; letter-spacing: -1px; margin: 0; text-wrap: balance; }
+.hotkey-banner .keys { white-space: nowrap; }
+.hotkey-banner kbd { display: inline-block; font: inherit; font-size: .82em; padding: .04em .28em; margin: 0 .04em;
+  border: 2px solid var(--line); border-bottom-width: .12em; border-radius: .16em; background: var(--surface); color: var(--accent); }
+.hotkey-banner .plus { color: var(--muted); font-weight: 600; }
+.hotkey-banner .name { color: var(--accent); }
+.hotkey-banner p.small { margin: 14px 0 0; font-size: clamp(15px, 1.8vw, 18px); }
+.blocknote { max-width: 760px; margin: 24px auto 0; text-align: left; background: var(--surface); border: 1px solid var(--line);
+  border-left: 6px solid var(--warn); border-radius: 12px; padding: 16px 20px; font-size: 16px; }
+.blocknote strong:first-child { display: block; font-size: 18px; margin-bottom: 6px; color: var(--warn); }
+.blocknote p { margin: 6px 0 0; color: var(--muted); }
+.blocknote b { color: var(--text); }
 footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 </style>
 </head>
@@ -177,6 +190,16 @@ footer { padding: 32px 0 48px; border-top: 1px solid var(--line); color: var(--m
 </header>
 
 <main>
+  <div class="wrap hotkey-banner">
+    <p class="big">Press <span class="keys"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>G</kbd></span> to show <span class="name">SetWhichGPU</span> after setup</p>
+    <p class="small">On German keyboards: <b>Strg + Alt + G</b>. SetWhichGPU runs in the system tray; the hotkey opens its overlay above the active app.</p>
+    <div class="blocknote" role="note">
+      <strong>Windows shows a blue “Windows protected your PC” screen?</strong>
+      That is Microsoft Defender SmartScreen – it appears because the installer is new and not code-signed yet, not because something was found.
+      Click <b>More info</b>, then <b>Run anyway</b> (German Windows: <b>Weitere Informationen → Trotzdem ausführen</b>).
+      <p>If Windows blocks the app without a <i>Run anyway</i> button, <b>Smart App Control</b> is switched on – see the <a href="#install">install notes</a>. Want to check the download first? Compare its SHA-256 checksum with the one on the <a href="https://github.com/Mastertoken/SetWhichGPU/releases/latest">release page</a>.</p>
+    </div>
+  </div>
   <div class="wrap hero">
     <div>
       <h1>See and set which GPU every Windows app uses</h1>
