@@ -36,6 +36,7 @@ from PySide6.QtGui import (
     QPaintEvent,
     QPen,
     QPolygonF,
+    QResizeEvent,
     QScreen,
     QShowEvent,
     QWheelEvent,
@@ -44,6 +45,7 @@ from PySide6.QtWidgets import (
     QAbstractScrollArea,
     QFileDialog,
     QFrame,
+    QGraphicsDropShadowEffect,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -662,6 +664,8 @@ class _AppPanel(QFrame):
             self.app_selected.emit(str(key))
 
 
+APPLY_INSET = 14  # px between the floating "Apply" button and the right edge of the chosen entry
+
 #: Letters with a meaning of their own (footer) – never taken as the start of a search.
 _SHORTCUT_KEYS = frozenset({Qt.Key.Key_A, Qt.Key.Key_L, Qt.Key.Key_F, Qt.Key.Key_P})
 
@@ -828,14 +832,22 @@ class OverlayWindow(QWidget):
         apply_lay = QHBoxLayout(self.apply_row)
         apply_lay.setContentsMargins(0, 2, 0, 0)
         self.apply_hint = _label(name="subtle", wrap=True)
-        self.apply_button = QPushButton(tr("Apply"))
+        apply_lay.addWidget(self.apply_hint, 1)
+        root.addWidget(self.apply_row)
+        # "Apply" floats over the newly chosen entry (not part of any layout). Its parent is the window, not the
+        # card: GPU cards are recreated when the GPU set changes and would take the button with them.
+        self.apply_button = QPushButton(tr("Apply"), self)
         self.apply_button.setObjectName("apply")
         self.apply_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.apply_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.apply_button.setToolTip(tr("Apply the chosen GPU (Enter)"))
         self.apply_button.clicked.connect(self.request_apply)
-        apply_lay.addWidget(self.apply_hint, 1)
-        apply_lay.addWidget(self.apply_button)
-        root.addWidget(self.apply_row)
+        shadow = QGraphicsDropShadowEffect(self.apply_button)
+        shadow.setBlurRadius(18)
+        shadow.setOffset(0, 3)
+        shadow.setColor(QColor(0, 0, 0, 170))
+        self.apply_button.setGraphicsEffect(shadow)
+        self.apply_button.hide()
 
         self.proc_header = _ToggleHeader()
         self.proc_header.setToolTip(tr("Show or hide per-GPU usage (P)"))
@@ -1036,6 +1048,7 @@ class OverlayWindow(QWidget):
         if area is not None:
             height = min(height, area.height() - 2 * SCREEN_MARGIN)
         self.resize(self.width(), height)
+        self._place_apply_button()
         if area is not None and self.isVisible() and self.y() + height > area.bottom() - SCREEN_MARGIN:
             # Grown while open (longer status, process list): slide up instead of leaving the screen.
             self.move(self.x(), max(area.top() + SCREEN_MARGIN, area.bottom() - SCREEN_MARGIN - height))
@@ -1100,13 +1113,41 @@ class OverlayWindow(QWidget):
             card = self._cards.get(row.key)
             if card is not None:
                 card.set_selection(selectable and row.assignable, self._selection == row.key)
-        self.apply_button.setEnabled(self.can_apply)
+        self._place_apply_button()
         if not selectable:
             self.apply_hint.setText(s.assign_reason)
         elif self.can_apply:
             self.apply_hint.setText(tr("Takes effect the next time the application starts."))
         else:
             self.apply_hint.setText(tr("Choose a GPU (click or ↑/↓) and apply (Enter)."))
+
+    def _apply_target(self) -> _SelectableCard | None:
+        """The entry the user newly chose – the one "Apply" floats over – or None if there is nothing to apply."""
+        if not self.can_apply:
+            return None
+        card = self.default_card if self._selection is None else self._cards.get(self._selection)
+        return card if card is not None and not card.isHidden() else None
+
+    def _place_apply_button(self) -> None:
+        card = self._apply_target()
+        if card is None:
+            self.apply_button.hide()
+            return
+        button = self.apply_button
+        button.adjustSize()
+        anchor = card.chart if isinstance(card, _GpuCard) else card  # GPU card: over the chart, right side
+        top_left = card.mapTo(self, QPoint(0, 0))
+        center_y = anchor.mapTo(self, QPoint(0, anchor.height() // 2)).y()
+        x = top_left.x() + card.width() - button.width() - APPLY_INSET
+        y = center_y - button.height() // 2
+        button.move(x, max(top_left.y() + 2, min(y, top_left.y() + card.height() - button.height() - 2)))
+        button.show()
+        button.raise_()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        # Cards move when the window grows (status text, side panels) – place after the layout has run.
+        QTimer.singleShot(0, self._place_apply_button)
 
     def toggle_processes(self) -> None:
         self._show_processes = not self._show_processes

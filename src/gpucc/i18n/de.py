@@ -390,4 +390,5 @@ CATALOG: dict[str, str] = {
         "Esc schließt · A anheften · L Anwendungen · F Analyse · ↑/↓ + Enter GPU · P Prozesse"
     ),
     "Click to expand or collapse": "Klicken zum Auf- oder Zuklappen",
+    "Apply the chosen GPU (Enter)": "Gewählte GPU übernehmen (Enter)",
 }

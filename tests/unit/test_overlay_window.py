@@ -152,6 +152,44 @@ def test_gpu_selection_and_apply(qtbot, discovery, keys):
     assert w.selection == discovery.gpus[0].key
 
 
+def test_apply_button_floats_over_the_chosen_entry(qtbot, discovery, keys):
+    from PySide6.QtCore import QRect
+
+    from gpucc.assignment.win_pref import interpret
+
+    w = OverlayWindow()
+    qtbot.addWidget(w)
+    target = TargetApp(1, 2, r"C:\x\blender.exe", "t", "c", file_description="Blender")
+    state = build_state(
+        target=target,
+        discovery=discovery,
+        snapshot=None,
+        observed=None,
+        preferred=interpret("GpuPreference=2;", discovery),
+        hotkey_text="",
+    )
+    w.apply_state(state)
+    w.show()
+    qtbot.waitExposed(w)
+    assert not w.apply_button.isVisible()  # nothing new chosen yet
+
+    def inside(card) -> bool:
+        box = QRect(card.mapTo(w, card.rect().topLeft()), card.size())
+        return box.contains(w.apply_button.geometry())
+
+    w.select(keys["nvidia"])
+    assert w.apply_button.isVisible() and inside(w._cards[keys["nvidia"]])
+    w.select(None)
+    assert w.apply_button.isVisible() and inside(w.default_card)
+    w.select(keys["intel"])  # back to the stored preference → nothing to apply
+    assert not w.apply_button.isVisible()
+    applied = []
+    w.apply_requested.connect(applied.append)
+    w.select(keys["nvidia"])
+    w.apply_button.click()
+    assert applied == [keys["nvidia"]]
+
+
 def test_selection_disabled_for_protected_process(qtbot, discovery, keys):
     w = OverlayWindow()
     qtbot.addWidget(w)

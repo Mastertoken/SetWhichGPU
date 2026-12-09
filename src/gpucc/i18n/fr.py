@@ -401,4 +401,5 @@ CATALOG: dict[str, str] = {
         "Échap ferme · A épingler · L applications · F analyse · ↑/↓ + Entrée GPU · P processus"
     ),
     "Click to expand or collapse": "Cliquer pour déplier ou replier",
+    "Apply the chosen GPU (Enter)": "Appliquer le GPU choisi (Entrée)",
 }
