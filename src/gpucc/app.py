@@ -725,6 +725,8 @@ class Controller(QObject):
     def _on_snapshot(self, snapshot: object) -> None:
         if isinstance(snapshot, GpuSnapshot):
             self._history.append(snapshot)
+            # A frame recording keeps running while the overlay is hidden (e.g. while playing).
+            self.analysis.track_recording()
             if self.overlay.isVisible():
                 self._refresh_process_tree()
                 self._query_localai()

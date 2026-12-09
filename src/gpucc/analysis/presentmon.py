@@ -11,10 +11,11 @@ import csv
 import hashlib
 import logging
 import math
+import re
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -57,13 +58,19 @@ def verified_path() -> Path | None:
     return path if _verified[key] else None
 
 
-def command(exe: Path, pid: int) -> list[str]:
-    if not (isinstance(pid, int) and 0 < pid < 2**32):
-        raise ValueError("invalid pid")
+_EXE_NAME = re.compile(r'[^\\/:*?"<>|\x00-\x1f-][^\\/:*?"<>|\x00-\x1f]{0,249}\.exe', re.IGNORECASE)  # no "-x"
+
+
+def command(exe: Path, exe_name: str) -> list[str]:
+    """Record by exe name, not PID: many apps present their frames from a child process with the same exe
+    (browsers, Electron apps such as VS Code or Discord, game launchers). The rows are then filtered to the
+    selected app's process group (see Session), so other instances of the same program are not counted."""
+    if not _EXE_NAME.fullmatch(exe_name) or exe_name.strip() != exe_name:
+        raise ValueError("invalid exe name")
     return [
         str(exe),
-        "--process_id",
-        str(pid),
+        "--process_name",
+        exe_name,
         "--output_stdout",
         "--no_console_stats",
         "--session_name",
@@ -84,6 +91,7 @@ class Frame:
     display_latency_ms: float | None
     displayed: bool
     present_mode: str
+    pid: int = 0  # presenting process (0 = unknown)
 
 
 _FRAME_COLS = ("MsBetweenPresents", "FrameTime", "msBetweenPresents")
@@ -135,12 +143,14 @@ class CsvFrames:
             return None
         displayed_raw = self._col(row, _DISPLAYED_COLS)
         mode = (self._col(row, ("PresentMode",)) or "")[:48]
+        pid_raw = self._col(row, ("ProcessID",)) or ""
         return Frame(
             frame_ms=frame_ms,
             gpu_busy_ms=_num(self._col(row, _GPU_BUSY_COLS)),
             display_latency_ms=_num(self._col(row, _LATENCY_COLS)),
             displayed=displayed_raw not in (None, "", "NA") and (_num(displayed_raw) or 0) > 0,
             present_mode="".join(ch for ch in mode if ch.isprintable()),
+            pid=int(pid_raw) if pid_raw.isdigit() and len(pid_raw) <= 10 else 0,
         )
 
 
@@ -203,11 +213,15 @@ class Session:
     def __init__(
         self,
         exe: Path,
-        pid: int,
+        exe_name: str,
+        pids: Callable[[], Collection[int]],
         on_frame: Callable[[Frame], None],
         on_end: Callable[[str], None],
     ) -> None:
-        self._cmd = command(exe, pid)
+        """``pids``: the app's current process group (main process + children); asked per frame, so workers
+        started during the recording count too. Frames of other processes with the same exe are dropped."""
+        self._cmd = command(exe, exe_name)
+        self._pids = pids
         self._on_frame = on_frame
         self._on_end = on_end
         self._proc: subprocess.Popen[str] | None = None
@@ -232,9 +246,11 @@ class Session:
         parser = CsvFrames()
         for raw_line in self._proc.stdout:
             line = raw_line.rstrip("\r\n")
-            if len(self.raw) < MAX_RAW_LINES:
-                self.raw.append(line[:MAX_LINE])
             frame = parser.feed(line)
+            if frame is not None and frame.pid and frame.pid not in self._pids():
+                continue  # another instance of the same program
+            if (frame is not None or line.startswith("Application,")) and len(self.raw) < MAX_RAW_LINES:
+                self.raw.append(line[:MAX_LINE])  # CSV export: header + this app's frames only
             if frame is not None:
                 self._on_frame(frame)
         self._proc.wait()

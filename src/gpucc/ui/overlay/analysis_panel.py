@@ -211,7 +211,19 @@ class AnalysisPanel(QFrame):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        self.frames_status = _label(name="subtle", wrap=True)
+        self.frames_intro = _label(
+            tr(
+                "Records every frame the selected app shows – from Windows' own events via PresentMon, nothing "
+                "is injected. 16.7 ms frame time = 60 FPS; the 1 % low is the FPS of the slowest 1 % of frames "
+                "and reveals stutter. GPU busy near 100 % means the graphics card is the bottleneck; lower "
+                "values mean the CPU, a frame limiter or V-Sync sets the pace. Recording continues while the "
+                "overlay is closed – start it, play, then stop it here."
+            ),
+            "subtle",
+            wrap=True,
+        )
+        lay.addWidget(self.frames_intro)
+        self.frames_status = _label(wrap=True)
         lay.addWidget(self.frames_status)
         buttons = QHBoxLayout()
         self.start_button = _button(tr("▶ Start frame analysis"), "rescan")
@@ -232,17 +244,32 @@ class AnalysisPanel(QFrame):
         grid.setVerticalSpacing(3)
         self.values: dict[str, QLabel] = {}
         fields = (
-            ("fps", tr("FPS")),
-            ("low1", tr("1 % low")),
-            ("low01", tr("0.1 % low")),
-            ("frame", tr("Frame time")),
-            ("gpu", tr("GPU busy")),
-            ("latency", tr("Display latency")),
-            ("dropped", tr("Not displayed")),
+            ("fps", tr("FPS"), tr("Average frames per second over the whole recording.")),
+            ("low1", tr("1 % low"), tr("FPS of the slowest 1 % of frames – far below the average means stutter.")),
+            ("low01", tr("0.1 % low"), tr("FPS of the slowest 0.1 % of frames – single hitches.")),
+            ("frame", tr("Frame time"), tr("Average time between two frames (16.7 ms = 60 FPS).")),
+            (
+                "gpu",
+                tr("GPU busy"),
+                tr("Share of the frame time the graphics card was working on the frame."),
+            ),
+            (
+                "latency",
+                tr("Display latency"),
+                tr("Time from the app handing over a frame until it appears on screen."),
+            ),
+            (
+                "dropped",
+                tr("Not displayed"),
+                tr("Frames that were replaced by a newer one before reaching the screen."),
+            ),
         )
-        for i, (key, title) in enumerate(fields):
-            grid.addWidget(_label(title, "key"), i // 2, (i % 2) * 2)
+        for i, (key, title, explanation) in enumerate(fields):
+            name = _label(title, "key")
+            name.setToolTip(explanation)
+            grid.addWidget(name, i // 2, (i % 2) * 2)
             value = _label()
+            value.setToolTip(explanation)
             value.setStyleSheet("font-weight: 600;")
             grid.addWidget(value, i // 2, (i % 2) * 2 + 1)
             self.values[key] = value

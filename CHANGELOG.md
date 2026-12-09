@@ -8,9 +8,11 @@ All notable changes are documented here. The project follows [Semantic Versionin
 - Application list: categories (Running, Background, Saved, Installed programs, Installed games …) can be folded with a click on their header and show how many entries they hold. They start collapsed; the last fold state is kept, also after a restart. A search shows matches in folded categories too
 
 ### Changed
+- Analysis → Frames: a short explanation of what is recorded and how to read the values, a tooltip on every value, and a hint when no frames arrive (idle or minimised window)
 - "Apply" now appears right on the entry you newly chose (over the GPU card, or in the "Windows default" row) instead of at the bottom right, and only while there is something to apply
 
 ### Fixed
+- Frame analysis recorded nothing for apps that draw from a child process – browsers, Electron apps such as VS Code or Discord, many launchers: PresentMon followed only the window's process. It now records by program name and keeps the frames of the selected app's whole process group (other instances of the same program are left out, also from the CSV). A recording stops when the app exits, also while the overlay is closed
 - The keyboard shortcuts in the overlay footer (A, L, F, P, ↑/↓, Enter) did nothing while the application list was open: its search field took the keyboard focus and turned the letters into search text, and a click into the list caught letters and arrow keys too. Now the search starts when you type any other character (or press `Ctrl+F`); `Esc` clears the search, a second `Esc` hands the keys back to the shortcuts
 
 ## [0.2.0] – 2026-12-02

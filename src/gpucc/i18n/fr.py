@@ -402,4 +402,46 @@ CATALOG: dict[str, str] = {
     ),
     "Click to expand or collapse": "Cliquer pour déplier ou replier",
     "Apply the chosen GPU (Enter)": "Appliquer le GPU choisi (Entrée)",
+    (
+        "Records every frame the selected app shows – from Windows' own events via PresentMon, "
+        "nothing is injected. 16.7 ms frame time = 60 FPS; the 1 % low is the FPS of the slowest 1 "
+        "% of frames and reveals stutter. GPU busy near 100 % means the graphics card is the "
+        "bottleneck; lower values mean the CPU, a frame limiter or V-Sync sets the pace. Recording "
+        "continues while the overlay is closed – start it, play, then stop it here."
+    ): (
+        "Enregistre chaque image affichée par l'application choisie – à partir des événements de "
+        "Windows via PresentMon, rien n'est injecté. 16,7 ms par image = 60 FPS ; le 1 % low est le"
+        " FPS des 1 % d'images les plus lentes et révèle les saccades. Un GPU occupé proche de 100 "
+        "% signifie que la carte graphique est le goulot d'étranglement ; des valeurs plus basses "
+        "signifient que le CPU, un limiteur d'images ou la V-Sync imposent le rythme. "
+        "L'enregistrement continue quand l'overlay est fermé – lancez-le, jouez, puis arrêtez-le "
+        "ici."
+    ),
+    (
+        "No frames yet: frames only arrive while the app draws. Minimised or idle windows draw "
+        "little or nothing – bring it to the front or move something in it."
+    ): (
+        "Pas encore d'images : elles n'arrivent que pendant que l'application dessine. Les fenêtres"
+        " réduites ou inactives dessinent peu ou rien – mettez-la au premier plan ou faites-y "
+        "bouger quelque chose."
+    ),
+    ("Average frames per second over the whole recording."): (
+        "Images par seconde en moyenne sur tout l'enregistrement."
+    ),
+    ("FPS of the slowest 1 % of frames – far below the average means stutter."): (
+        "FPS des 1 % d'images les plus lentes – très en dessous de la moyenne signifie des saccades."
+    ),
+    ("FPS of the slowest 0.1 % of frames – single hitches."): (
+        "FPS des 0,1 % d'images les plus lentes – à-coups isolés."
+    ),
+    ("Average time between two frames (16.7 ms = 60 FPS)."): "Temps moyen entre deux images (16,7 ms = 60 FPS).",
+    ("Share of the frame time the graphics card was working on the frame."): (
+        "Part du temps d'image pendant laquelle la carte graphique a travaillé sur l'image."
+    ),
+    ("Time from the app handing over a frame until it appears on screen."): (
+        "Temps entre la remise d'une image par l'application et son apparition à l'écran."
+    ),
+    ("Frames that were replaced by a newer one before reaching the screen."): (
+        "Images remplacées par une plus récente avant d'atteindre l'écran."
+    ),
 }

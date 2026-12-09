@@ -391,4 +391,47 @@ CATALOG: dict[str, str] = {
     ),
     "Click to expand or collapse": "Klicken zum Auf- oder Zuklappen",
     "Apply the chosen GPU (Enter)": "Gewählte GPU übernehmen (Enter)",
+    (
+        "Records every frame the selected app shows – from Windows' own events via PresentMon, "
+        "nothing is injected. 16.7 ms frame time = 60 FPS; the 1 % low is the FPS of the slowest 1 "
+        "% of frames and reveals stutter. GPU busy near 100 % means the graphics card is the "
+        "bottleneck; lower values mean the CPU, a frame limiter or V-Sync sets the pace. Recording "
+        "continues while the overlay is closed – start it, play, then stop it here."
+    ): (
+        "Zeichnet jedes Bild auf, das die gewählte Anwendung zeigt – aus Windows' eigenen "
+        "Ereignissen über PresentMon, nichts wird eingeschleust. 16,7 ms Frametime = 60 FPS; das "
+        "„1 % Low“ ist die FPS der langsamsten 1 % der Bilder und zeigt Ruckler. „GPU-Last“ nahe "
+        "100 % heißt: die Grafikkarte ist der Engpass; niedrigere Werte heißen: CPU, Framelimiter "
+        "oder V-Sync geben den Takt vor. Die Aufnahme läuft weiter, wenn das Overlay geschlossen "
+        "ist – starten, spielen, hier stoppen."
+    ),
+    (
+        "No frames yet: frames only arrive while the app draws. Minimised or idle windows draw "
+        "little or nothing – bring it to the front or move something in it."
+    ): (
+        "Noch keine Bilder: Bilder kommen nur, während die Anwendung zeichnet. Minimierte oder "
+        "ruhende Fenster zeichnen wenig oder nichts – hol sie in den Vordergrund oder bewege etwas "
+        "darin."
+    ),
+    ("Average frames per second over the whole recording."): (
+        "Durchschnittliche Bilder pro Sekunde über die ganze Aufnahme."
+    ),
+    ("FPS of the slowest 1 % of frames – far below the average means stutter."): (
+        "FPS der langsamsten 1 % der Bilder – weit unter dem Durchschnitt bedeutet Ruckeln."
+    ),
+    ("FPS of the slowest 0.1 % of frames – single hitches."): (
+        "FPS der langsamsten 0,1 % der Bilder – einzelne Hänger."
+    ),
+    ("Average time between two frames (16.7 ms = 60 FPS)."): (
+        "Durchschnittliche Zeit zwischen zwei Bildern (16,7 ms = 60 FPS)."
+    ),
+    ("Share of the frame time the graphics card was working on the frame."): (
+        "Anteil der Frametime, in dem die Grafikkarte an dem Bild gearbeitet hat."
+    ),
+    ("Time from the app handing over a frame until it appears on screen."): (
+        "Zeit von der Übergabe eines Bildes durch die Anwendung bis es auf dem Bildschirm erscheint."
+    ),
+    ("Frames that were replaced by a newer one before reaching the screen."): (
+        "Bilder, die von einem neueren ersetzt wurden, bevor sie den Bildschirm erreichten."
+    ),
 }

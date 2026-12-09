@@ -21,6 +21,7 @@ from gpucc.analysis.perflog import Access
 from gpucc.core.models import TargetApp
 from gpucc.diagnostics.paths import data_dir
 from gpucc.i18n import tr
+from gpucc.monitoring.attribution import process_tree
 from gpucc.ui.overlay.colors import gpu_colors
 
 if TYPE_CHECKING:
@@ -31,6 +32,7 @@ log = logging.getLogger(__name__)
 PERFLOG_ASKED = "perflog_asked"  # setting: the one-time permission question was shown
 STATS_FRAMES = 50_000  # frames kept for the statistics (≈ 14 min at 60 fps)
 UI_UPDATE_MS = 250
+NO_FRAMES_HINT_S = 3.0  # recording without a single frame for this long → explain why
 _Result = TypeVar("_Result")
 
 
@@ -70,6 +72,8 @@ class AnalysisController(QObject):
         self._panel.passes.import_requested.connect(self.import_capture)
         self._panel.passes.launch_requested.connect(self.launch_renderdoc)
         self._renderdoc: Path | None = None
+        self._session_pids: frozenset[int] = frozenset()  # process group of the recorded app (read by PresentMon)
+        self._session_started = 0.0
 
     def _file(self, title: str, pattern: str) -> Path | None:
         with self._app.overlay.keep_open():
@@ -157,6 +161,19 @@ class AnalysisController(QObject):
         self._window_s = seconds
         self.refresh()
 
+    def track_recording(self) -> None:
+        """While recording: follow the app's process group (new child processes count) and stop when the app
+        is gone – PresentMon itself only stops when *every* process with that exe name has exited."""
+        target = self._session_target
+        if self._session is None or target is None:
+            return
+        parents = self._app._probe.parent_map()
+        if target.pid not in parents:
+            self._end_note = tr("{app} has exited – recording stopped.", app=target.display_name)
+            self.stop()
+            return
+        self._session_pids = process_tree(target.pid, parents)
+
     def refresh(self) -> None:
         """Overview (stage A) from the shared history – called on every snapshot while the panel is open."""
         overlay = self._app.overlay
@@ -213,15 +230,24 @@ class AnalysisController(QObject):
             return
         self._frames.clear()
         self._end_note = ""
-        session = presentmon.Session(exe, target.pid, self._bridge.frame.emit, self._bridge.ended.emit)
+        self._session_pids = self._app._target_pids or frozenset({target.pid})
         try:
+            session = presentmon.Session(
+                exe, target.exe_name, lambda: self._session_pids, self._bridge.frame.emit, self._bridge.ended.emit
+            )
             session.start()
+        except ValueError:  # exe name PresentMon cannot filter on (should not happen for running apps)
+            log.warning("frame analysis: unusable exe name")
+            self._end_note = tr("PresentMon could not be started.")
+            self._update_frames_ui()
+            return
         except OSError:
             log.exception("PresentMon could not be started")
             self._end_note = tr("PresentMon could not be started.")
             self._update_frames_ui()
             return
         self._session, self._session_target = session, target
+        self._session_started = time.monotonic()
         log.info("frame analysis started")
         self._ui_timer.start()
         self._update_frames_ui()
@@ -273,6 +299,11 @@ class AnalysisController(QObject):
         recording = self._session is not None
         if recording and self._session_target is not None:
             status = tr("Recording {app} … ({n} frames)", app=self._session_target.display_name, n=len(self._frames))
+            if not self._frames and time.monotonic() - self._session_started > NO_FRAMES_HINT_S:
+                status += "\n" + tr(
+                    "No frames yet: frames only arrive while the app draws. Minimised or idle windows draw "
+                    "little or nothing – bring it to the front or move something in it."
+                )
         elif not exe_ok:
             status = tr("PresentMon is missing in this installation – frame analysis is not available.")
         elif access is Access.MISSING:

@@ -1,5 +1,7 @@
 """Analysis panel (ADR-0004): PresentMon parsing/statistics, overview trends, permission rules."""
 
+from pathlib import Path
+
 import pytest
 
 from gpucc.analysis import perflog, presentmon
@@ -23,7 +25,7 @@ def test_csv_header_then_frames():
     p = CsvFrames()
     assert p.feed(HEADER) is None
     f = p.feed(row(16.7, 15.2))
-    assert f == Frame(16.7, 15.2, 30.0, True, "Hardware: Independent Flip")
+    assert f == Frame(16.7, 15.2, 30.0, True, "Hardware: Independent Flip", pid=4242)
     assert p.feed(row(33.3, 10.0, displayed="NA")).displayed is False
 
 
@@ -67,14 +69,35 @@ def test_stats_and_verdict():
 
 
 def test_command_and_checksum_guard(tmp_path, monkeypatch):
-    with pytest.raises(ValueError):
-        presentmon.command(tmp_path / "PresentMon.exe", 0)
-    cmd = presentmon.command(tmp_path / "PresentMon.exe", 4242)
-    assert cmd[1:3] == ["--process_id", "4242"] and "--output_stdout" in cmd
+    for bad in ("", "game", "..\\game.exe", "C:\\x\\game.exe", "-x.exe", "--output_file.exe", "a\nb.exe", " g.exe"):
+        with pytest.raises(ValueError):
+            presentmon.command(tmp_path / "PresentMon.exe", bad)
+    cmd = presentmon.command(tmp_path / "PresentMon.exe", "Code.exe")
+    assert cmd[1:3] == ["--process_name", "Code.exe"] and "--output_stdout" in cmd
     fake = tmp_path / "PresentMon.exe"
     fake.write_bytes(b"MZ not the real thing")
     monkeypatch.setattr(presentmon, "bundled_path", lambda: fake)
     assert presentmon.verified_path() is None  # wrong checksum → never started
+
+
+def test_session_keeps_only_the_apps_process_group(tmp_path):
+    """Recording is by exe name (frames often come from a child process, e.g. the GPU process of a browser or
+    Electron app); rows of other instances of the same program must be dropped – also from the CSV export."""
+    import sys
+    import threading
+
+    lines = [HEADER, row(16.7, 10).replace(",4242,", ",111,"), row(16.7, 10).replace(",4242,", ",222,")]
+    script = tmp_path / "fake_presentmon.py"
+    script.write_text("import sys\nsys.stdout.write(" + repr("\n".join(lines) + "\n") + ")\n", encoding="utf-8")
+    frames, ended = [], threading.Event()
+    s = presentmon.Session(
+        tmp_path / "PresentMon.exe", "Code.exe", lambda: {111}, frames.append, lambda _p: ended.set()
+    )
+    s._cmd = [sys.executable, "-I", str(script)]  # stands in for PresentMon
+    s.start()
+    assert ended.wait(10)
+    assert [f.pid for f in frames] == [111]
+    assert s.header_and_rows == [HEADER, lines[1]]
 
 
 def test_engine_groups():
@@ -156,3 +179,58 @@ def test_permission_is_asked_only_once(qtbot, monkeypatch, discovery):
     ctrl.on_toggled(True)
     ctrl.on_toggled(True)
     assert calls == [True] and app._store.s[PERFLOG_ASKED] == "1"
+
+
+def test_recording_follows_the_process_group_and_stops_when_the_app_exits(qtbot, monkeypatch, discovery):
+    from gpucc.core.models import TargetApp
+    from gpucc.ui.analysis_controller import AnalysisController
+    from gpucc.ui.overlay.window import OverlayWindow
+
+    class FakeProbe:
+        parents = {100: 1, 200: 100}  # main process 100, child (e.g. GPU process) 200
+
+        def parent_map(self):
+            return dict(self.parents)
+
+    target = TargetApp(1, 100, r"C:\x\Code.exe", "Code", "c", file_description="Code")
+
+    class FakeApp:
+        def __init__(self):
+            self.overlay = OverlayWindow()
+            self._target = target
+            self._target_pids = frozenset({100, 200})
+            self._history = []
+            self._discovery = discovery
+            self._probe = FakeProbe()
+
+    started = {}
+
+    class FakeSession:
+        def __init__(self, exe, exe_name, pids, on_frame, on_end):
+            started.update(exe_name=exe_name, pids=pids)
+            self._on_end = on_end
+            self.header_and_rows = []
+
+        def start(self):
+            pass
+
+        def stop(self):
+            self._on_end("")
+
+    app = FakeApp()
+    qtbot.addWidget(app.overlay)
+    monkeypatch.setattr(perflog, "access", lambda: perflog.Access.READY)
+    monkeypatch.setattr(presentmon, "verified_path", lambda: Path("PresentMon.exe"))
+    monkeypatch.setattr(presentmon, "Session", FakeSession)
+    ctrl = AnalysisController(app)
+    ctrl.start()
+    assert started["exe_name"] == "Code.exe" and started["pids"]() == {100, 200}
+
+    FakeProbe.parents = {100: 1, 200: 100, 300: 200}  # a new worker appears during the recording
+    ctrl.track_recording()
+    assert started["pids"]() == {100, 200, 300}
+
+    FakeProbe.parents = {999: 1}  # the app has exited
+    ctrl.track_recording()
+    qtbot.waitUntil(lambda: ctrl._session is None)
+    assert "Code" in ctrl._end_note
