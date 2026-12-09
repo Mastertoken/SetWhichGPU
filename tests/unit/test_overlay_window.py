@@ -204,6 +204,57 @@ def test_apps_panel(qtbot):
     assert not w.apps_open and w.width() == width
 
 
+def test_footer_shortcuts_work_with_open_app_list(qtbot, discovery, keys):
+    """Regression: the search field took the focus when the list opened and swallowed A/L/F/P."""
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtWidgets import QApplication
+
+    w = OverlayWindow()
+    qtbot.addWidget(w)
+    target = TargetApp(1, 2, r"C:\x\blender.exe", "t", "c", file_description="Blender")
+    w.apply_state(
+        build_state(target=target, discovery=discovery, snapshot=None, observed=None, preferred=None, hotkey_text="")
+    )
+    w.show_on(QGuiApplication.primaryScreen())
+    qtbot.waitExposed(w)
+    search = w.apps_panel.search
+
+    def press(key, mod=Qt.KeyboardModifier.NoModifier):
+        qtbot.keyClick(QApplication.focusWidget() or w, key, mod)
+
+    press(Qt.Key.Key_L)
+    assert w.apps_open and not search.hasFocus()
+    press(Qt.Key.Key_A)
+    assert w._pinned and search.text() == ""
+    press(Qt.Key.Key_A)
+    press(Qt.Key.Key_F)
+    assert w.analysis_open
+    press(Qt.Key.Key_F)
+    press(Qt.Key.Key_P)
+    assert w._show_processes and search.text() == ""
+    press(Qt.Key.Key_Down)
+    assert w.selection == discovery.gpus[0].key
+
+    press(Qt.Key.Key_B)  # any other letter starts the search …
+    assert search.hasFocus() and search.text() == "b"
+    press(Qt.Key.Key_A)  # … and while searching, letters are text
+    assert search.text() == "ba" and not w._pinned
+    press(Qt.Key.Key_Escape)  # first Esc clears, second gives the keys back, third closes
+    assert search.text() == "" and w.isVisible()
+    press(Qt.Key.Key_Escape)
+    assert not search.hasFocus() and w.isVisible()
+    press(Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    assert search.hasFocus()
+    press(Qt.Key.Key_Escape)
+    press(Qt.Key.Key_L)
+    assert not w.apps_open
+
+    # Clicking the list must not steal the keys (type-ahead search / arrow keys of the list).
+    assert w.apps_panel.list.focusPolicy() == Qt.FocusPolicy.NoFocus
+    press(Qt.Key.Key_Escape)
+    assert not w.isVisible()
+
+
 def _rows(n, load=0.0, order=None):
     from gpucc.ui.overlay.applist import AppGroup, AppListRow
 

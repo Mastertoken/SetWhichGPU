@@ -629,6 +629,10 @@ class _AppPanel(QFrame):
             self.app_selected.emit(str(key))
 
 
+#: Letters with a meaning of their own (footer) – never taken as the start of a search.
+_SHORTCUT_KEYS = frozenset({Qt.Key.Key_A, Qt.Key.Key_L, Qt.Key.Key_F, Qt.Key.Key_P})
+
+
 class OverlayWindow(QWidget):
     """Transient by default (closes on focus loss). Pinned: stays visible while the user works."""
 
@@ -812,6 +816,31 @@ class OverlayWindow(QWidget):
         self.footer = _label(name="subtle")
         root.addWidget(self.footer)
         self._update_pin_ui()
+        self._keep_keys_for_shortcuts()
+
+    def _keep_keys_for_shortcuts(self) -> None:
+        """The footer shortcuts (A, L, F, P, ↑/↓, Enter, Esc) must reach the window: only text fields may take
+        the keyboard focus. Lists, trees, combo boxes and sliders stay mouse-operated – otherwise a click on
+        them would swallow letters (type-ahead search) and arrow keys."""
+        for child in self.findChildren(QWidget):
+            if isinstance(child, QLineEdit):
+                child.installEventFilter(self)  # Esc: clear the text, then give the keys back
+            elif child.focusPolicy() != Qt.FocusPolicy.NoFocus:
+                child.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            isinstance(watched, QLineEdit)
+            and event.type() == QEvent.Type.KeyPress
+            and isinstance(event, QKeyEvent)
+            and event.key() == Qt.Key.Key_Escape
+        ):
+            if watched.text():
+                watched.clear()
+            else:
+                watched.clearFocus()  # the next Esc closes the overlay, letters are shortcuts again
+            return True
+        return super().eventFilter(watched, event)
 
     # ------------------------------------------------------------------ apps side panel
     @property
@@ -838,8 +867,10 @@ class OverlayWindow(QWidget):
         self.apps_button.style().polish(self.apps_button)
         self.fit_to_content()
         self.apps_panel_toggled.emit(open_)
-        if open_:
-            self.apps_panel.search.setFocus()
+        if not open_ and self.apps_panel.search.hasFocus():
+            self.apps_panel.search.clearFocus()
+        # The search field gets the focus only when the user types (see keyPressEvent) – an automatic focus
+        # would turn the shortcut letters into search text.
 
     def set_app_list(self, rows: Sequence[AppListRow], current_key: str | None, following: bool) -> None:
         self.apps_panel.set_rows(rows, current_key, following)
@@ -1131,6 +1162,25 @@ class OverlayWindow(QWidget):
         p.drawPath(path)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        mods = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        search = self.apps_panel.search
+        if event.key() == Qt.Key.Key_F and mods == Qt.KeyboardModifier.ControlModifier:
+            self.set_apps_open(True)
+            search.setFocus()
+            search.selectAll()
+            return
+        text = event.text()
+        if (
+            self._apps_open
+            and mods in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier)
+            and event.key() not in _SHORTCUT_KEYS
+            and text
+            and text.isprintable()
+            and not text.isspace()
+        ):
+            search.setFocus()  # type-to-search: any other character starts the search
+            search.insert(text)
+            return
         if event.key() == Qt.Key.Key_Escape:
             self.dismiss("escape")
         elif event.key() == Qt.Key.Key_A:

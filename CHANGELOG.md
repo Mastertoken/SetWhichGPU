@@ -4,6 +4,9 @@ All notable changes are documented here. The project follows [Semantic Versionin
 
 ## [Unreleased]
 
+### Fixed
+- The keyboard shortcuts in the overlay footer (A, L, F, P, ↑/↓, Enter) did nothing while the application list was open: its search field took the keyboard focus and turned the letters into search text, and a click into the list caught letters and arrow keys too. Now the search starts when you type any other character (or press `Ctrl+F`); `Esc` clears the search, a second `Esc` hands the keys back to the shortcuts
+
 ## [0.2.0] – 2026-12-02
 
 ### Added
