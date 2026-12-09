@@ -133,6 +133,7 @@ def main() -> int:
         AppListRow("unity", "Unity Editor", f"preferred {arc_name}", AppGroup.SAVED, 0.0),
     ]
     w.apps_panel.set_scan_state(False, (37, 26))
+    w.apps_panel.set_expanded_groups(g.value for g in AppGroup)  # show the entries, not just the headers
     w.set_app_list(rows, "blender", True)
     w.fit_to_content()
     w.grab().save(str(args.out / "overlay-apps.png"))

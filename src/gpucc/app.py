@@ -57,6 +57,7 @@ CUSTOM_PREFIX = "custom_app:"  # settings key prefix: programs added by the user
 LIST_FIRST_BUILD_DELAY_MS = 30  # let the loading animation paint before the first list is built
 LOCALAI_EVERY = 3  # snapshots (~3 s) between "loaded models" queries while such a runtime is shown
 LEARNED_PREFIX = "learned_exe:"
+EXPANDED_GROUPS_SETTING = "applist_expanded"  # comma-separated AppGroup values the user unfolded
 LEARN_MIN_VRAM = 64 << 20  # a process counts as "using the GPU" from this much dedicated memory
 ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 
@@ -187,6 +188,12 @@ class Controller(QObject):
         self.overlay.program_chosen.connect(self.add_program)
         self.overlay.custom_remove_requested.connect(self.remove_program)
         self.overlay.apps_panel_toggled.connect(self._on_apps_panel_toggled)
+        # Folded categories of the application list: collapsed by default, last state kept across restarts.
+        saved = store.get_setting(EXPANDED_GROUPS_SETTING) or ""
+        self.overlay.apps_panel.set_expanded_groups(g for g in saved.split(",") if g)
+        self.overlay.apps_panel.expanded_changed.connect(
+            lambda groups: self._store.set_setting(EXPANDED_GROUPS_SETTING, ",".join(sorted(groups)))
+        )
         # Analysis panel (ADR-0004)
         self.analysis = AnalysisController(self)
         self.overlay.analysis_toggled.connect(self.analysis.on_toggled)

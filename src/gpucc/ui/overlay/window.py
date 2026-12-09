@@ -7,7 +7,7 @@ import math
 import os
 import re
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 
 from PySide6.QtCore import (
@@ -78,6 +78,7 @@ RADIUS = 14
 _ROLE_KEY = Qt.ItemDataRole.UserRole
 _ROLE_SEARCH = Qt.ItemDataRole.UserRole + 1
 _ROLE_HEADER = Qt.ItemDataRole.UserRole + 2
+_GROUP_VALUES = frozenset(g.value for g in AppGroup)
 FOCUS_GRACE_S = 0.3
 
 _HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -426,6 +427,7 @@ class _AppPanel(QFrame):
     rescan_requested = Signal()
     add_requested = Signal()
     remove_requested = Signal(str)  # key of an entry the user added
+    expanded_changed = Signal(object)  # frozenset of expanded group values – the app stores it
 
     def __init__(self) -> None:
         super().__init__()
@@ -465,7 +467,8 @@ class _AppPanel(QFrame):
         # The main column decides the window height; the list just fills it.
         self.list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         self.list.itemClicked.connect(self._on_item)
-        self.list.itemActivated.connect(self._on_item)
+        # Double-click/Enter activates apps only – a header already folded on the first click.
+        self.list.itemActivated.connect(lambda item: None if item.data(_ROLE_HEADER) else self._on_item(item))
         self._wheel = _SmoothWheel(self.list)
         self.list.viewport().installEventFilter(self._wheel)
         self.list.installEventFilter(self)
@@ -488,6 +491,8 @@ class _AppPanel(QFrame):
         self._labels: dict[str, tuple[QListWidgetItem, QLabel, str]] = {}
         self._current: str | None = None
         self._pending: tuple[tuple[AppListRow, ...], str | None] | None = None
+        self._expanded: set[str] = set()  # categories are collapsed unless the user opened them
+        self._headers: dict[str, tuple[QListWidgetItem, str, int]] = {}  # group → (item, label, count)
 
     @property
     def has_rows(self) -> bool:
@@ -561,13 +566,19 @@ class _AppPanel(QFrame):
         self.list.setUpdatesEnabled(False)
         self.list.clear()
         self._labels = {}
+        self._headers = {}
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row.group.value] = counts.get(row.group.value, 0) + 1
         group = None
         for row in rows:
             if row.group != group:
                 group = row.group
-                header = QListWidgetItem(group.label.upper())
-                header.setFlags(Qt.ItemFlag.NoItemFlags)
+                header = QListWidgetItem()
+                header.setFlags(Qt.ItemFlag.ItemIsEnabled)  # clickable (folds), not selectable
                 header.setData(_ROLE_HEADER, group.value)
+                header.setToolTip(tr("Click to expand or collapse"))
+                self._headers[group.value] = (header, group.label.upper(), counts[group.value])
                 self.list.addItem(header)
             item = QListWidgetItem()
             item.setData(_ROLE_KEY, row.key)
@@ -604,26 +615,48 @@ class _AppPanel(QFrame):
             self._rebuild(rows, current)
         return False
 
+    # ------------------------------------------------------------------ collapsible categories
+    @property
+    def expanded_groups(self) -> frozenset[str]:
+        return frozenset(self._expanded)
+
+    def set_expanded_groups(self, groups: Iterable[str]) -> None:
+        """Restore the saved fold state (no signal: nothing changed from the user's point of view)."""
+        self._expanded = {g for g in groups if g in _GROUP_VALUES}
+        self._apply_filter(self.search.text())
+
+    def toggle_group(self, group: str) -> None:
+        self._expanded.symmetric_difference_update({group})
+        self._apply_filter(self.search.text())
+        self.expanded_changed.emit(frozenset(self._expanded))
+
     def _apply_filter(self, text: str) -> None:
+        """Search shows every match, folded or not; without a search folded categories show only their header."""
         needle = text.strip().lower()
-        visible_groups: set[str] = set()
-        group_items: list[tuple[QListWidgetItem, str]] = []
+        matching: dict[str, int] = {}
         current_group = ""
         for i in range(self.list.count()):
             item = self.list.item(i)
             header = item.data(_ROLE_HEADER)
             if header:
                 current_group = str(header)
-                group_items.append((item, current_group))
                 continue
-            hidden = bool(needle) and needle not in str(item.data(_ROLE_SEARCH))
-            item.setHidden(hidden)
-            if not hidden:
-                visible_groups.add(current_group)
-        for item, group in group_items:
-            item.setHidden(group not in visible_groups)
+            match = not needle or needle in str(item.data(_ROLE_SEARCH))
+            if match:
+                matching[current_group] = matching.get(current_group, 0) + 1
+            item.setHidden(not match or (not needle and current_group not in self._expanded))
+        for group, (item, label, count) in self._headers.items():
+            open_ = bool(needle) or group in self._expanded
+            shown = matching.get(group, 0) if needle else count
+            item.setText(f"{'▾' if open_ else '▸'}  {label}  ({shown})")
+            item.setHidden(shown == 0)
 
     def _on_item(self, item: QListWidgetItem) -> None:
+        header = item.data(_ROLE_HEADER)
+        if header:
+            if not self.search.text().strip():  # while searching every category is open anyway
+                self.toggle_group(str(header))
+            return
         key = item.data(_ROLE_KEY)
         if key:
             self.app_selected.emit(str(key))

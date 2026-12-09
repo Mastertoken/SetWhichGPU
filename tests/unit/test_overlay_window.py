@@ -204,6 +204,47 @@ def test_apps_panel(qtbot):
     assert not w.apps_open and w.width() == width
 
 
+def test_categories_fold_collapsed_by_default_and_report_state(qtbot):
+    from gpucc.ui.overlay.applist import AppGroup, AppListRow
+
+    w = OverlayWindow()
+    qtbot.addWidget(w)
+    panel = w.apps_panel
+    rows = [
+        AppListRow("c:\\a\\aom.exe", "Age of Mythology", "", AppGroup.RUNNING, 99.0),
+        AppListRow("c:\\b\\blender.exe", "Blender", "", AppGroup.SAVED, 0.0),
+        AppListRow("c:\\c\\code.exe", "Code", "", AppGroup.SAVED, 0.0),
+    ]
+    w.set_app_list(rows, current_key=None, following=True)
+    headers = [panel.list.item(0), panel.list.item(2)]
+    apps = [panel.list.item(1), panel.list.item(3), panel.list.item(4)]
+    assert all(not h.isHidden() for h in headers)
+    assert all(a.isHidden() for a in apps)  # collapsed by default
+    assert headers[1].text().startswith("▸") and headers[1].text().endswith("(2)")
+
+    states = []
+    panel.expanded_changed.connect(states.append)
+    panel._on_item(headers[1])  # click on "Saved" unfolds it
+    assert states == [frozenset({"saved"})] and headers[1].text().startswith("▾")
+    assert apps[0].isHidden() and not apps[1].isHidden() and not apps[2].isHidden()
+
+    w.set_app_list(list(reversed(rows)), current_key=None, following=True)  # rebuild keeps the fold state
+    assert panel.expanded_groups == {"saved"}
+
+    panel.search.setText("myth")  # a search shows matches in folded categories too
+    aom = panel._labels["c:\\a\\aom.exe"][0]
+    assert not aom.isHidden()
+    panel.search.clear()
+    assert aom.isHidden()
+
+    restored = OverlayWindow()
+    qtbot.addWidget(restored)
+    restored.apps_panel.set_expanded_groups(["running", "bogus"])  # saved state; unknown values ignored
+    restored.set_app_list(rows, current_key=None, following=True)
+    assert restored.apps_panel.expanded_groups == {"running"}
+    assert not restored.apps_panel.list.item(1).isHidden() and restored.apps_panel.list.item(3).isHidden()
+
+
 def test_footer_shortcuts_work_with_open_app_list(qtbot, discovery, keys):
     """Regression: the search field took the focus when the list opened and swallowed A/L/F/P."""
     from PySide6.QtGui import QGuiApplication
@@ -217,6 +258,8 @@ def test_footer_shortcuts_work_with_open_app_list(qtbot, discovery, keys):
     )
     w.show_on(QGuiApplication.primaryScreen())
     qtbot.waitExposed(w)
+    w.activateWindow()
+    qtbot.waitUntil(w.isActiveWindow)  # other tests' windows must not keep the keyboard focus
     search = w.apps_panel.search
 
     def press(key, mod=Qt.KeyboardModifier.NoModifier):

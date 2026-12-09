@@ -400,4 +400,5 @@ CATALOG: dict[str, str] = {
     "Esc closes · A pin · L applications · F analysis · ↑/↓ + Enter GPU · P processes": (
         "Échap ferme · A épingler · L applications · F analyse · ↑/↓ + Entrée GPU · P processus"
     ),
+    "Click to expand or collapse": "Cliquer pour déplier ou replier",
 }
